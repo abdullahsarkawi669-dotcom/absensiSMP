@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rekapitulasi Kehadiran Santri — SMP Putra Abu Hurairah Mataram</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; color: #0f172a; }
+  .badge-S { background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+  .badge-I { background-color: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .badge-A { background-color: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+  .badge-T { background-color: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+  .badge-L { background-color: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+  .badge-H { background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+
+  /* Sticky table headers and columns for matrix view */
+  .matrix-wrapper { overflow: auto; max-height: 70vh; border-radius: 0.75rem; border: 1px solid #e2e8f0; background: #fff; }
+  .matrix-table th { position: sticky; top: 0; z-index: 20; background: #1e293b; color: #fff; }
+  .matrix-table td.sticky-col-1, .matrix-table th.sticky-col-1 { position: sticky; left: 0; z-index: 15; }
+  .matrix-table td.sticky-col-2, .matrix-table th.sticky-col-2 { position: sticky; left: 72px; z-index: 15; }
+  .matrix-table th.sticky-col-1, .matrix-table th.sticky-col-2 { z-index: 30; background: #0f172a; }
+  .matrix-table td.sticky-col-1, .matrix-table td.sticky-col-2 { background: inherit; }
+
+  @media print {
+    body { background: #fff !important; font-size: 11px; }
+    .no-print { display: none !important; }
+    .print-only { display: block !important; }
+    .shadow-sm, .shadow-md, .shadow-lg { box-shadow: none !important; }
+    .border { border-color: #cbd5e1 !important; }
+    .matrix-wrapper { max-height: none !important; overflow: visible !important; border: none !important; }
+    .matrix-table th, .matrix-table td { position: static !important; }
+    .matrix-table th { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #94a3b8 !important; }
+    .matrix-table td { border: 1px solid #cbd5e1 !important; }
+  }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- Top Header -->
+<header class="bg-slate-900 text-white border-b border-slate-800 no-print">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider mb-1">
+        <span>SMP Putra Abu Hurairah Mataram</span>
+        <span>•</span>
+        <span>Tahun Pelajaran 2026/2027</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+        Aplikasi Rekapitulasi Kehadiran Santri
+      </h1>
+      <p class="text-slate-400 text-xs sm:text-sm mt-0.5">
+        Sinkronisasi Laporan Harian Wali Kelas (1 Agustus – 28 November 2026) &amp; Database Induk Santri
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button onclick="exportExcel()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        Ekspor Excel (.xlsx)
+      </button>
+      <button onclick="window.print()" class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        Cetak Laporan
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Print Header (Visible only on print) -->
+<div class="hidden print-only px-6 pt-4 pb-2 border-b-2 border-slate-800 mb-4">
+  <h2 class="text-lg font-bold uppercase text-slate-900">Rekapitulasi Kehadiran Santri — SMP Putra Abu Hurairah Mataram</h2>
+  <p id="printSubtitle" class="text-xs text-slate-600 mt-0.5"></p>
+</div>
+
+<main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6">
+
+  <!-- Filter Control Panel -->
+  <section class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm no-print">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+      <div>
+        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Filter Kelas</label>
+        <select id="filterKelas" onchange="applyFilters()" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none">
+          <option value="ALL">Semua Kelas (14 Kelas)</option>
+          <optgroup label="Jenjang Kelas 7">
+            <option value="7A">Kelas 7A</option>
+            <option value="7B">Kelas 7B</option>
+            <option value="7C">Kelas 7C</option>
+            <option value="7D">Kelas 7D</option>
+            <option value="7E">Kelas 7E</option>
+          </optgroup>
+          <optgroup label="Jenjang Kelas 8">
+            <option value="8A">Kelas 8A</option>
+            <option value="8B">Kelas 8B</option>
+            <option value="8C">Kelas 8C</option>
+            <option value="8D">Kelas 8D</option>
+            <option value="8E">Kelas 8E</option>
+          </optgroup>
+          <optgroup label="Jenjang Kelas 9">
+            <option value="9A">Kelas 9A</option>
+            <option value="9B">Kelas 9B</option>
+            <option value="9C">Kelas 9C</option>
+            <option value="9D">Kelas 9D</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Periode Bulan</label>
+        <select id="filterBulan" onchange="onMonthChange()" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none">
+          <option value="ALL">Semua Bulan (Agu – Nov 2026)</option>
+          <option value="2026-08">Agustus 2026</option>
+          <option value="2026-09">September 2026</option>
+          <option value="2026-10">Oktober 2026</option>
+          <option value="2026-11">November 2026</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Dari Tanggal</label>
+        <input type="date" id="filterStart" min="2026-08-01" max="2026-11-28" value="2026-08-01" onchange="applyFilters()" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none">
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Sampai Tanggal</label>
+        <input type="date" id="filterEnd" min="2026-08-01" max="2026-11-28" value="2026-11-28" onchange="applyFilters()" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none">
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Filter Status</label>
+        <select id="filterStatus" onchange="applyFilters()" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none">
+          <option value="ALL">Semua Santri</option>
+          <option value="HAS_ABSENCE">Pernah Tidak Hadir / Telat (&gt;0)</option>
+          <option value="PERFECT">Nihil Absen (100% Hadir)</option>
+          <option value="S">Pernah Sakit (S)</option>
+          <option value="I">Pernah Izin (I)</option>
+          <option value="A">Pernah Alpa / TK (A)</option>
+          <option value="T">Pernah Terlambat (T)</option>
+          <option value="L">Pindah / Skorsing (L)</option>
+          <option value="ACTIVE_ONLY">Santri Aktif Saja (Non-Keluar)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Cari Nama / Kode</label>
+        <div class="relative">
+          <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Ketik nama / kode..." class="w-full rounded-lg border border-slate-300 bg-slate-50 pl-3 pr-8 py-2 text-sm font-medium text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none">
+          <button onclick="resetFilters()" title="Reset Filter" class="absolute right-2 top-2 text-slate-400 hover:text-slate-700 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- KPI Summary Cards -->
+  <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+      <div class="text-xs font-bold text-slate-500 uppercase">Total Santri</div>
+      <div id="kpiTotalSantri" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+      <div id="kpiSubSantri" class="text-[11px] text-slate-500 mt-0.5">Terfilter</div>
+    </div>
+    <div class="bg-white rounded-xl border border-amber-200 p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-amber-700 uppercase">Sakit (S)</span>
+        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded badge-S">S</span>
+      </div>
+      <div id="kpiS" class="text-2xl font-extrabold text-amber-700 mt-1">0</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">Total hari sakit</div>
+    </div>
+    <div class="bg-white rounded-xl border border-blue-200 p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-blue-700 uppercase">Izin (I)</span>
+        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded badge-I">I</span>
+      </div>
+      <div id="kpiI" class="text-2xl font-extrabold text-blue-700 mt-1">0</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">Total hari izin</div>
+    </div>
+    <div class="bg-white rounded-xl border border-red-200 p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-red-700 uppercase">Alpa / TK (A)</span>
+        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded badge-A">A</span>
+      </div>
+      <div id="kpiA" class="text-2xl font-extrabold text-red-700 mt-1">0</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">Tanpa keterangan</div>
+    </div>
+    <div class="bg-white rounded-xl border border-purple-200 p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-purple-700 uppercase">Terlambat (T)</span>
+        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded badge-T">T</span>
+      </div>
+      <div id="kpiT" class="text-2xl font-extrabold text-purple-700 mt-1">0</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">Keterlambatan</div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-300 p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-600 uppercase">Lainnya (L)</span>
+        <span class="px-1.5 py-0.5 text-[10px] font-bold rounded badge-L">L</span>
+      </div>
+      <div id="kpiL" class="text-2xl font-extrabold text-slate-700 mt-1">0</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">Pindah / Skorsing</div>
+    </div>
+  </section>
+
+  <!-- Navigation Tabs & Legend -->
+  <section class="flex flex-col md:flex-row md:items-center justify-between gap-3 no-print">
+    <div class="inline-flex rounded-xl bg-slate-200/80 p-1 self-start">
+      <button id="tabBtnRekap" onclick="switchTab('rekap')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer">
+        1. Rekapitulasi Per Santri
+      </button>
+      <button id="tabBtnMatrix" onclick="switchTab('matrix')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+        2. Matriks Harian Per Tanggal
+      </button>
+      <button id="tabBtnKelas" onclick="switchTab('kelas')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+        3. Ringkasan Per Kelas
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span class="font-semibold text-slate-500">Keterangan:</span>
+      <span class="px-2 py-0.5 rounded font-bold badge-S">S = Sakit</span>
+      <span class="px-2 py-0.5 rounded font-bold badge-I">I = Izin</span>
+      <span class="px-2 py-0.5 rounded font-bold badge-A">A = Alpa/TK</span>
+      <span class="px-2 py-0.5 rounded font-bold badge-T">T = Terlambat</span>
+      <span class="px-2 py-0.5 rounded font-bold badge-L">L = Pindah/Skorsing</span>
+    </div>
+  </section>
+
+  <!-- TAB 1: Rekapitulasi Per Santri -->
+  <section id="viewRekap" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+      <div class="text-sm font-bold text-slate-800">
+        Daftar Rekapitulasi Santri <span id="rekapCountBadge" class="ml-1.5 px-2 py-0.5 text-xs rounded-full bg-slate-200 text-slate-700">0</span>
+      </div>
+      <div class="flex items-center gap-2 text-xs no-print">
+        <span class="text-slate-500 font-medium">Urutkan:</span>
+        <select id="sortSelect" onchange="applyFilters()" class="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-semibold text-slate-700">
+          <option value="DEFAULT">Urutan Jurnal Guru (Default)</option>
+          <option value="TOTAL_DESC">Total Ketidakhadiran (Tertinggi)</option>
+          <option value="A_DESC">Alpa / TK (Tertinggi)</option>
+          <option value="S_DESC">Sakit (Tertinggi)</option>
+          <option value="I_DESC">Izin (Tertinggi)</option>
+          <option value="T_DESC">Terlambat (Tertinggi)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+            <th class="py-3 px-3.5 font-bold w-14 text-center">No</th>
+            <th class="py-3 px-3.5 font-bold w-24">Kode</th>
+            <th class="py-3 px-3.5 font-bold w-20 text-center">Kelas</th>
+            <th class="py-3 px-3.5 font-bold">Nama Lengkap Santri</th>
+            <th class="py-3 px-3 font-bold text-center w-16 bg-amber-900/40">S</th>
+            <th class="py-3 px-3 font-bold text-center w-16 bg-blue-900/40">I</th>
+            <th class="py-3 px-3 font-bold text-center w-16 bg-red-900/40">A</th>
+            <th class="py-3 px-3 font-bold text-center w-16 bg-purple-900/40">T</th>
+            <th class="py-3 px-3 font-bold text-center w-16 bg-slate-800">L</th>
+            <th class="py-3 px-3.5 font-bold text-center w-24">Total Absen</th>
+            <th class="py-3 px-3.5 font-bold text-center w-24 no-print">Rincian</th>
+          </tr>
+        </thead>
+        <tbody id="rekapTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 2: Matriks Harian Per Tanggal -->
+  <section id="viewMatrix" class="hidden space-y-3">
+    <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2 no-print">
+      <span><strong>Tips Matriks Harian:</strong> Gunakan filter kelas atau periode bulan untuk tampilan cetak yang lebih ringkas. Klik sel status untuk melihat detail tanggal.</span>
+      <span id="matrixInfo" class="font-bold"></span>
+    </div>
+    <div class="matrix-wrapper shadow-sm">
+      <table class="matrix-table w-full text-left border-collapse text-xs">
+        <thead id="matrixHead"></thead>
+        <tbody id="matrixBody" class="divide-y divide-slate-200"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: Ringkasan Per Kelas -->
+  <section id="viewKelas" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
+      <h3 class="text-sm font-bold text-slate-800">Rekapitulasi Agregat Per Kelas (Periode Terpilih)</h3>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+            <th class="py-3 px-4 font-bold">Kelas</th>
+            <th class="py-3 px-4 font-bold text-center">Santri Aktif</th>
+            <th class="py-3 px-4 font-bold text-center">Santri Keluar</th>
+            <th class="py-3 px-4 font-bold text-center">Sakit (S)</th>
+            <th class="py-3 px-4 font-bold text-center">Izin (I)</th>
+            <th class="py-3 px-4 font-bold text-center">Alpa/TK (A)</th>
+            <th class="py-3 px-4 font-bold text-center">Terlambat (T)</th>
+            <th class="py-3 px-4 font-bold text-center">Lainnya (L)</th>
+            <th class="py-3 px-4 font-bold text-center">Total Kejadian</th>
+            <th class="py-3 px-4 font-bold text-center no-print">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="kelasTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- Modal Detail Santri -->
+<div id="detailModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print" onclick="if(event.target===this) closeModal()">
+  <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-fadeIn">
+    <div class="bg-slate-900 text-white px-5 py-4 flex items-start justify-between">
+      <div>
+        <div id="modalMeta" class="text-xs font-bold text-amber-400 uppercase tracking-wider"></div>
+        <h3 id="modalTitle" class="text-lg font-extrabold mt-0.5"></h3>
+      </div>
+      <button onclick="closeModal()" class="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+      <div id="modalStats" class="grid grid-cols-5 gap-2 text-center"></div>
+      <div>
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Riwayat Tanggal Ketidakhadiran &amp; Keterlambatan</h4>
+        <div id="modalTimeline" class="space-y-2"></div>
+      </div>
+    </div>
+    <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end">
+      <button onclick="closeModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg cursor-pointer">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const RAW_DATA = {"dates":["2026-08-01","2026-08-03","2026-08-04","2026-08-05","2026-08-06","2026-08-07","2026-08-08","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-15","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-22","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-29","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-04","2026-09-05","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-12","2026-09-28","2026-09-29","2026-10-02","2026-10-03","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-10","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-17","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-07","2026-11-09","2026-11-10","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-28"],"rows":[["7A1",1,"7A","ABDULLAH RASYIQUL AKRAM",{"56":"S"}],["7A2",2,"7A","ABDURRAHMAN KHOLIL AL MADURY",{"37":"S","38":"S","39":"S"}],["7A3",3,"7A","ABDURROZZAQ",{"13":"S","16":"S","40":"S","48":"S","60":"S","73":"I","74":"I"}],["7A4",4,"7A","ADRIAN FACHRY AS`ARY",{"18":"S","19":"S","42":"S","45":"S","47":"S","48":"S","49":"S","59":"S","60":"S","61":"S","67":"S"}],["7A5",5,"7A","ALBY FACHRIE",{"70":"S","71":"S","72":"S","73":"S","74":"S","75":"S"}],["7A6",6,"7A","ALIF ZIYAD ZAEN",{"18":"S","19":"S"}],["7A7",7,"7A","ATHAR RIZKY YUDHISTIRA",{"2":"S","3":"S"}],["7A8",8,"7A","AUFA AL HAMIDY",{"18":"S","19":"S","43":"S","44":"S","45":"S"}],["7A9",9,"7A","BINTANG JULIANT ALFARABI",{"5":"S","60":"S"}],["7A10",10,"7A","FADHIL NASHIR ALBANI",{}],["7A11",11,"7A","FAIZ ARFAN HAIQAL",{"31":"S","34":"S","35":"S","36":"S","52":"S","53":"S","54":"S"}],["7A12",12,"7A","FAYADH ELFATA",{"2":"S","3":"S","4":"S","5":"S","6":"S","8":"S","15":"S","18":"S","19":"S","20":"S","42":"S","45":"S","49":"S","59":"S"}],["7A13",13,"7A","HADZUKI ADITYA RAMADHAN",{}],["7A14",14,"7A","HAFIDS AL GHAZALLI",{"38":"S","39":"I"}],["7A15",15,"7A","HARITS ARKAAN",{"18":"S","19":"S","20":"S","21":"S","39":"S","40":"S","41":"S","42":"S","70":"S","71":"S"}],["7A16",16,"7A","HUSAIN ANAQI",{"59":"I","60":"I","63":"S","64":"S","65":"S","70":"S","71":"S","72":"S","79":"S"}],["7A17",17,"7A","LALU IQRA ILYAS",{"14":"S","15":"S","18":"S","19":"S","20":"S","21":"S","22":"S","35":"S","37":"S","43":"S","52":"S","55":"S","62":"S"}],["7A18",18,"7A","M. GHAISAN INDIKA HILMY",{"18":"S","19":"S","20":"S","30":"S","49":"S","74":"S","76":"S"}],["7A19",19,"7A","MU'ADZ",{"18":"S","42":"S","45":"S","51":"S","55":"S","72":"S"}],["7A20",20,"7A","MUH. GHAFAR ARIEF SETIOBUDI",{"8":"S","9":"S","10":"S","11":"S","12":"S","18":"S","63":"S"}],["7A21",21,"7A","MUHAMMAD ADIB",{"16":"S","19":"S","62":"S","63":"S","64":"S","65":"S","66":"S","67":"S"}],["7A22",22,"7A","MUHAMMAD AL FAIZ",{}],["7A23",23,"7A","MUHAMMAD ALFIAN RIZQI",{"14":"I","16":"S","21":"S"}],["7A24",24,"7A","MUHAMMAD AQIL",{"45":"S"}],["7A25",25,"7A","MUHAMMAD AQIL ALMAIR RAMADHAN",{"13":"S","21":"S","39":"S","40":"S","41":"S","42":"S","43":"S","44":"S","45":"S","46":"S","47":"S","48":"S","49":"S","58":"S","64":"S","79":"S"}],["7A26",26,"7A","MUHAMMAD NAYAKA HAKAM",{"57":"S","58":"S","59":"S","60":"S","61":"S","75":"S"}],["7A27",27,"7A","MUHAMMAD TRISTAN ALIEF PRABOWO",{"16":"S","18":"S","19":"S","20":"S","21":"S","22":"S","48":"S","72":"S"}],["7A28",28,"7A","MUHAMMAD ZAKY AL-HAFIZH FAUZAN",{"13":"S","14":"S","15":"S","20":"S","21":"S","22":"S"}],["7A29",29,"7A","NADYANDA MUCHALI AL MAJIID",{"18":"S","19":"S"}],["7A30",30,"7A","RESKI ARSY NEGARA",{"15":"S","18":"S","52":"S","53":"S"}],["7A31",31,"7A","SULTAN FAIZULLAH ATMIJOYO",{"19":"S","51":"S"}],["7A32",32,"7A","SYABANIN ALKAUTSAR IRAWAN",{"8":"S","9":"S","11":"S","14":"S","15":"S","16":"S","20":"S","21":"S","32":"S","38":"S","39":"S","44":"S","53":"S","57":"S","58":"S","64":"S","76":"S"}],["7A33",33,"7A","SYAFIIQ AL-ATSARI",{"8":"S","13":"S","14":"S","15":"S","16":"S","18":"S","19":"S","20":"S","75":"I"}],["7A34",34,"7A","UKASYAH ABDURROHMAN",{"13":"S","19":"S","21":"S","43":"S","45":"S"}],["7A35",35,"7A","UWAIS",{"14":"S","15":"S","70":"S","71":"S","72":"S","73":"S","74":"S"}],["7A36",36,"7A","YUSUF ABDURRAHMAN FANSURI",{"36":"S"}],["7B1",37,"7B","AHMAD KADHAFI BAFADHAL",{"39":"I"}],["7B2",38,"7B","AHMAD QAIS ALHADI",{}],["7B3",39,"7B","AKBAR MUHAMMAD FAISAL",{}],["7B4",40,"7B","ALKA ZAHRAN SYAFIQ",{"3":"S","5":"S","24":"S","46":"S"}],["7B5",41,"7B","ANTO APANSA",{"23":"S","57":"S"}],["7B6",42,"7B","BISMA ABDILLAH SURA",{"1":"S","4":"S","13":"S","14":"S","19":"S","20":"S","21":"S","22":"S","23":"S","24":"S","70":"S","71":"S","72":"S","74":"S"}],["7B7",43,"7B","GIOFANDI AHNAF SYATHIR",{"15":"S","19":"S","20":"S","21":"S","22":"S","39":"S","40":"S","41":"S","43":"S","46":"S","48":"S","60":"S","64":"S","65":"S"}],["7B8",44,"7B","IMRAN UMAR ALKATIRI",{"8":"S","9":"S","10":"I","11":"I","12":"I","13":"I","14":"I","15":"I","16":"I","17":"I","21":"S","23":"S","31":"S","41":"S","48":"S","57":"S","58":"A","69":"A","74":"A"}],["7B9",45,"7B","JIKRAN ALFATIH MUDASIR",{"8":"S","9":"S","10":"S","11":"S","17":"S","46":"S","47":"S","48":"S","49":"S","63":"S"}],["7B10",46,"7B","KHANUKH MAHIR BAHASWAN",{"57":"S","58":"S","59":"S","60":"S","63":"S"}],["7B11",47,"7B","LALU ABDURRAHMAN DZAKI KHAIRI",{"20":"S","21":"S","22":"S","23":"S","24":"S","49":"S"}],["7B12",48,"7B","LALU MUHAMMAD ISHAM HAWARI",{"16":"S","54":"S","55":"S"}],["7B13",49,"7B","LALU TSAQIB AL MUHALY",{"9":"S"}],["7B15",51,"7B","M. SHAFIQ MUBARAK",{"19":"S"}],["7B14",50,"7B","M. IBAD FA'IQ ATHAR",{"23":"S","48":"S","49":"S","51":"S"}],["7B16",52,"7B","MIFZAL",{"15":"S","23":"S","40":"S","42":"S","45":"S","46":"S","49":"S","55":"S","72":"S"}],["7B17",53,"7B","MUH. FAZRIL ILHAM",{"13":"S","14":"S","18":"S","19":"S","20":"S","37":"A","57":"S","63":"S","64":"S","65":"S","67":"S","69":"S"}],["7B23",59,"7B","MUHAMMAD OZIL",{"1":"S","2":"S","18":"S","19":"S","45":"S","49":"S"}],["7B18",54,"7B","MUHAMMAD AIDIL GIFARI",{"15":"S","16":"S","18":"S","37":"A","57":"S"}],["7B19",55,"7B","MUHAMMAD AKROM ALFARUQ",{}],["7B-K56","","7B","(MUHAMMAD FAUZAN--SANTRI KELUAR)",{"13":"S","14":"S","19":"S","20":"S","41":"S","42":"S","48":"S","49":"S","54":"I"}],["7B20",56,"7B","MUHAMMAD FAWWAZ ARRAYAN",{"1":"S","2":"S","3":"S","18":"S","19":"S","20":"S","23":"S","39":"S","41":"S","49":"S","71":"S","74":"S"}],["7B21",57,"7B","MUHAMMAD NABIIL SETIAWAN",{}],["7B22",58,"7B","MUHAMMAD NAUFAL AL KHAIRY",{"22":"S"}],["7B24",60,"7B","NAUFAL AL FAIZ",{}],["7B25",61,"7B","PRANAJA AGHA SAFARAZ",{"22":"S","23":"S","34":"A","35":"A","39":"S","44":"S","51":"S","70":"S","71":"S","72":"S","74":"S"}],["7B26",62,"7B","RADITYA NAUFAL ABIYYU",{}],["7B27",63,"7B","SAJID",{"17":"S","37":"S","39":"S","40":"S","42":"S","43":"S"}],["7B28",64,"7B","SYAFIQ ALBANY MUBARAK",{"3":"S","9":"S","12":"S","15":"S","21":"S","39":"S","40":"S","41":"S","42":"S","43":"S","45":"S","46":"S","69":"A"}],["7B29",65,"7B","VIRZAN AL AZKA",{"37":"A","42":"S","65":"S","69":"S"}],["7B30",66,"7B","WAFI `ABDULLOH",{"18":"S","19":"S","20":"S","21":"S","37":"L","39":"L"}],["7B31",67,"7B","YUSUF GIBRAN RAMADHAN",{"18":"S","19":"S","20":"S","21":"S","22":"S","63":"S","64":"S","65":"S","70":"S"}],["7B32",68,"7B","ZAKI SALEH",{"63":"S"}],["7B33",69,"7B","ZUBAIR AL FAYYAD",{"18":"S","21":"S","22":"S","23":"S","24":"S","69":"S","72":"S"}],["7B-K1","","7B","(M.SULTHAN HABIBULLAH -- SANTRI KELUAR)",{"0":"S","1":"S","2":"S","8":"S","13":"S","14":"S","20":"S","23":"S","30":"S"}],["7B-K2","","7B","(RASYA MAULANA PRASETYO -- SANTRI KELUAR)",{"0":"S","2":"S","3":"S","4":"S","5":"S","7":"S","9":"S","10":"S","11":"S","12":"S","13":"S","14":"S","15":"S","16":"S","17":"S","21":"S"}],["7C1",70,"7C","ABBASHY RIZQILLAH JULIANGKARA",{"36":"A","37":"A","43":"A","47":"A","48":"A","49":"A","50":"A","51":"S","57":"A","60":"S","69":"A"}],["7C2",71,"7C","ABIDULLAH IBRAHIM HANIF",{"47":"A"}],["7C3",72,"7C","ABRISAM FAQIH ABBASY",{"39":"A","49":"A","72":"A"}],["7C4",73,"7C","ADHWA ASHA'AD KAMIDIA",{"60":"S"}],["7C5",74,"7C","AFKAR HAFIDZUL FAYYAD",{}],["7C6",75,"7C","AHMAD AL GHAZALI",{"36":"A"}],["7C7",76,"7C","AHSAN ABDULLAH",{"43":"A","65":"S","67":"S"}],["7C8",77,"7C","ALI ABDULLAH AL BAKRI",{"48":"A","51":"A"}],["7C9",78,"7C","AMIR MUJAHID",{"46":"A","51":"A"}],["7C10",79,"7C","ANAS MUTTAQIN",{"46":"A"}],["7C11",80,"7C","BAYU SAFA BUDI OZORA",{"41":"S"}],["7C12",81,"7C","DANIL ZAKY AL HANIF",{"60":"S"}],["7C13",82,"7C","FADHIL JAMAL HIZAM",{"39":"A","42":"A","51":"A","52":"A","69":"A","78":"S","79":"S"}],["7C14",83,"7C","FATHIN ABDULLAH",{"41":"S"}],["7C15",84,"7C","FATIH ARDIANSYAH MALIK",{"51":"A","57":"A"}],["7C16",85,"7C","HAFIZ PRATAMA DINATHA",{"63":"A"}],["7C17",86,"7C","ISAM AL-KHUSYAIRI",{"34":"S","35":"S","43":"A","46":"A","52":"A","57":"A","60":"S","68":"A","69":"A","72":"A","73":"A","74":"A"}],["7C18",87,"7C","KEENAN DANIAL AL FAREZEL",{"54":"S"}],["7C19",88,"7C","KHAERUL HADI JAELANI",{"54":"S","76":"A"}],["7C21",90,"7C","MU'ADZ RIFKI AL BAKRI",{"31":"S","32":"A","37":"A","48":"A","72":"A","74":"A","79":"S"}],["7C-K90","","7C","(MUH. SHOLIHYN -- SANTRI KELUAR)",{"30":"A","31":"A","32":"A"}],["7C22",91,"7C","MUHAMMAD ABDURRAHMAN ABBASY",{"64":"A"}],["7C23",92,"7C","MUHAMMAD DHAFFA DZAKY PUTRASANI",{"39":"A","40":"S","41":"S","57":"S","70":"S","71":"S","72":"A","73":"A","74":"A"}],["7C24",93,"7C","MUHAMMAD EMIRSYAH SYAWAL",{}],["7C25",94,"7C","MUHAMMAD FADLILLAH",{"42":"A"}],["7C26",95,"7C","MUHAMMAD FAIZI ATHAR AL AYYUBI",{}],["7C27",96,"7C","MUHAMMAD ILYAS",{}],["7C28",97,"7C","MUHAMMAD QOIS FIRDAUS",{}],["7C29",98,"7C","MUHAMMAD RUSYDI THALIB",{"48":"A","50":"A","64":"A"}],["7C30",99,"7C","MUHAMMAD YAZID ALI",{"52":"A","54":"S","55":"S","56":"A","57":"S"}],["7C31",100,"7C","NIZAR",{"60":"S"}],["7C32",101,"7C","PATIH MUHAMMAD",{"32":"A"}],["7C33",102,"7C","ZAIM MUBARAK IBNU RASYID",{"63":"A","68":"A","69":"A"}],["7C20",89,"7C","KHOIRUL AZZAM",{"39":"A","41":"S","57":"A","67":"S"}],["7D1",103,"7D","ABDURRAHMAN HALIM",{"20":"S","21":"S","23":"S","59":"S","60":"S","61":"S","62":"S","64":"S","65":"S","66":"S","67":"S"}],["7D2",104,"7D","ABDURRAHMAN HANIF",{"34":"S","35":"S","36":"S","53":"S","54":"S","55":"S","56":"S","57":"S","58":"S","59":"S","60":"S","62":"S","75":"S","76":"S","77":"S","78":"S","79":"S"}],["7D3",105,"7D","ABU DAFIF KHOLIS AR-ROTANIYY",{"5":"S","6":"S","20":"S","22":"S","23":"S"}],["7D4",106,"7D","ADHITYA FATHAN NURRIZKILLAH",{"23":"S","40":"S","41":"S","42":"S","43":"S","44":"S","45":"S","46":"S","47":"S","48":"S","49":"S","50":"S","53":"S"}],["7D5",107,"7D","AHMAD SULTAN NAZHIRUL ASROFI",{"19":"S","51":"S","60":"S","72":"S"}],["7D6",108,"7D","AINAN NEVAN INDRAJAYA",{"18":"S","21":"S","22":"S","23":"S","48":"S","55":"S"}],["7D7",109,"7D","ALBY RIEZKY RAMADHAN",{}],["7D8",110,"7D","AMMAR",{"22":"S","23":"S"}],["7D9",111,"7D","DZAKY MAHESWARA",{"19":"S","20":"S","22":"S","30":"S","41":"S","44":"S","45":"S","51":"S","58":"S","59":"S","60":"S"}],["7D10",112,"7D","FATHIAN AL AZZAM",{}],["7D11",113,"7D","HAFUZA ARGHANDI ISPARWONO",{"61":"S","70":"S"}],["7D12",114,"7D","ILHAMY M. WAFI",{"20":"S","21":"S","22":"S","23":"S"}],["7D13",115,"7D","KHAIZURAN AZFARIL HAKIM",{"6":"S","15":"S","18":"S","20":"S","22":"S","70":"S","72":"S","73":"S"}],["7D14",116,"7D","KHALIL ABDUL JABBAR",{"41":"S"}],["7D15",117,"7D","LALU MUHAMMAD FAWAAZ MUSTHOFA",{"23":"S"}],["7D16",118,"7D","M. DHAFFA GIBRAN ARANTA",{}],["7D17",119,"7D","M. HISYAM AL FATHIR",{"18":"S","19":"S","20":"S","21":"S","22":"S","23":"S","34":"S","46":"S","53":"S","70":"S","71":"S","72":"S","73":"S","74":"S","75":"S","76":"S"}],["7D18",120,"7D","M. SALMAN AZKAMIL",{"6":"I","21":"S","22":"S","23":"S","36":"S","37":"S","61":"S","64":"S","65":"S","66":"S","67":"S"}],["7D22",124,"7D","MUHAMMAD AUFAR TRI IRZANI",{"19":"S","72":"S"}],["7D25",127,"7D","MUHAMMAD GIYAS AUFA",{"12":"S","18":"S","19":"S","20":"S","21":"S","22":"S","46":"S"}],["7D19",121,"7D","MUHAMMAD AFIIF AL - HABSYI",{}],["7D20",122,"7D","MUHAMMAD AHSAN ZAKI",{"21":"S","22":"S","23":"S","74":"S"}],["7D21",123,"7D","MUHAMMAD ALVIN FAIZ",{"70":"S","71":"S","72":"S","73":"S","75":"S","76":"S","77":"S","78":"S"}],["7D23",125,"7D","MUHAMMAD FALIH KASYFUL ISLAM",{"70":"S","71":"S","72":"S","73":"S","74":"S"}],["7D24",126,"7D","MUHAMMAD FAQIH RIZQULLAH",{"18":"S","19":"S","20":"S","21":"S","52":"S","59":"S","68":"S"}],["7D26",128,"7D","MUHAMMAD HAYYAN",{"22":"S","35":"S"}],["7D27",129,"7D","MUHAMMAD RAIHAN AL FATIH",{"6":"S"}],["7D28",130,"7D","MUZAKKAR HALIM KHAIRI",{"23":"S","59":"S","60":"S","61":"S","62":"S","64":"S","65":"S","66":"S"}],["7D29",131,"7D","RAZA ARDYLAN AMIR",{"23":"S","69":"S"}],["7D30",132,"7D","SAMI",{"20":"S","22":"S"}],["7D31",133,"7D","SAMIR JAZLAN ALHADI",{"23":"S","30":"S","80":"S"}],["7D32",134,"7D","SULTAN MUHAMMAD ALFATI",{"5":"S","6":"I","44":"S","45":"S","59":"S","60":"S","61":"S","62":"S","64":"S","65":"S","66":"S","67":"S"}],["7D33",135,"7D","TIHAMI ABDUL MUZANNI ARBADIFA",{"22":"S","23":"S","34":"S","42":"S"}],["7D34",136,"7D","UBAIDURRAHMAN",{"19":"S","20":"S"}],["7D35",137,"7D","UMAR AL - FARUQ",{"19":"S","20":"S","57":"S","58":"S"}],["70",138,"7E","ABDURRAHMAN DIANUL GIBRAN",{"61":"S"}],["700",139,"7E","ABIE ALFAYAD",{"2":"S","18":"S","19":"S","20":"S","21":"S","22":"S","23":"S","59":"S","61":"S","63":"S","67":"S"}],["7000",140,"7E","AHMAD DHANIS ALFARUQ",{"16":"S","23":"S"}],["70000",141,"7E","AHMAD ZOFRAN JIHADI",{"11":"S","23":"S","63":"S"}],["700000",142,"7E","AHMAD ZUBAIR",{}],["7000000",143,"7E","AZKA RAHARDHIAN ACHMAD",{"1":"S","21":"S","22":"S","23":"S"}],["70000000",144,"7E","AZKA ZAHRAN SYAFIQ",{"2":"S","12":"S"}],["700000000",145,"7E","DAFFA IBNU HAFIDZ",{"2":"S","11":"S","21":"S","22":"S","23":"S"}],["7000000000",146,"7E","DANIAL FARUQ ABDURROHMAN",{"23":"S","57":"S"}],["70000000000",147,"7E","FARDAN FADLI",{"36":"I"}],["700000000000",148,"7E","FARUQ NABIL ARFADANA",{"22":"S","71":"S"}],["7000000000000",149,"7E","FATIR KAHFI RUMI",{"9":"S","13":"S","17":"S","18":"S","22":"S","23":"S","41":"S","43":"S","44":"S","45":"S","46":"S","49":"S","50":"S","53":"S","54":"S","71":"S","77":"S"}],["70000000000000",150,"7E","HANIF ABDURRAHMAN",{}],["700000000000000",151,"7E","HUSEIN ALI FARIS",{"23":"S","40":"I","41":"I","71":"S"}],["7000000000000000",152,"7E","KHAIRIL INSANI RAMADHAN",{"1":"S","23":"S","36":"I","37":"I","49":"S","50":"S","67":"I"}],["70000000000000000",153,"7E","LALU APTA PAWANA SUPRON",{"3":"S","4":"S","5":"S","11":"S","18":"S","19":"S","22":"S","23":"S","34":"S","38":"S","39":"S","41":"S","44":"S","46":"A","53":"S","67":"S"}],["7000000000000000000",155,"7E","MUHAMAD ZIZFAN YADI MULIAN",{"1":"I","13":"S","18":"S","19":"S","20":"S","21":"S","22":"S","23":"S","40":"S","67":"S"}],["70000000000000000000",156,"7E","MUHAMMAD AL GHAZALI SALMIN",{"4":"I","5":"S","13":"S","20":"S","21":"S","22":"S","45":"A","54":"S"}],["700000000000000000000",157,"7E","MUHAMMAD AMMAR",{}],["700000000000000000",154,"7E","M. ATAYA EL AZZAM",{"11":"S","14":"S","18":"S","23":"S","31":"S","44":"A"}],["7000000000000000000000",158,"7E","MUHAMMAD BILAL HARYANTO",{"21":"S","23":"S","30":"S","43":"S","46":"S","63":"S"}],["70000000000000004194304",159,"7E","MUHAMMAD FATHIIN RAMADHANI",{"22":"S"}],["700000000000000041943040",160,"7E","MUHAMMAD GALIH AS SAKHA",{"22":"S","23":"S"}],["7000000000000000419430400",161,"7E","MUHAMMAD KENZIE MAHIRA",{"18":"S","19":"S","20":"S","21":"S","22":"S","23":"S","54":"S","57":"S"}],["69999999999999999899336704",162,"7E","MUHAMMAD NAUFAL GHANI",{"18":"S","19":"S","20":"S","21":"S","22":"S","23":"S","44":"S","50":"S"}],["699999999999999981813497856",163,"7E","MUHAMMAD YUZARSIF",{"10":"S","41":"I","42":"I","43":"I"}],["7000000000000000367890792448",164,"7E","MUHAMMAD ZAID ISA",{"22":"S","23":"S"}],["69999999999999999280861413376",165,"7E","NIRHAM SAJIDAN",{"1":"S","2":"S","3":"S","4":"S","5":"S"}],["699999999999999957624242044928",166,"7E","RADEN ALI FIRAS RAHMATULLAH",{}],["7000000000000000420667350581248",167,"7E","RAMBU RAYA RABBANI",{"2":"S","3":"S","11":"S","45":"I"}],["70000000000000001954873692127232",168,"7E","RIZKY RAMADHAN",{"22":"S","23":"S"}],["700000000000000019548736921272320",169,"7E","TARAGA PAMENGAS PIRATA",{"40":"S"}],["7000000000000000195487369212723200",170,"7E","THUFAIL ALBYAKSA DEBERNADI",{"31":"S","32":"S","34":"S","35":"S"}],["69999999999999999649030682913538048",171,"7E","UMAR",{"18":"S","22":"S","23":"S","42":"S","53":"S"}],["700000000000000014937050902844932096",172,"7E","ZIYAN HAFIZURRAHMAN",{"11":"S","17":"S","32":"S"}],["8A1",197,"8A","ABDULLAH AZZAM AL MANAR",{"45":"S","61":"S","62":"S"}],["8A2",198,"8A","ABDURRAHMAN AL FAYADH",{}],["8A3",199,"8A","ABDURRAHMAN FAQIH ALBANY",{"31":"I","32":"S","34":"I","35":"I","53":"S","80":"S"}],["8A4",200,"8A","ABIL MAJDI",{}],["8A5",201,"8A","ALIEF HAFEES DINATA",{}],["8A6",202,"8A","ARIF ALFIAN",{"36":"A","37":"S","42":"S"}],["8A7",203,"8A","AZKA SURYA LOGIKA",{"30":"S","31":"S"}],["8A8",204,"8A","AZMI SUHAIL HIDAYAT",{}],["8A9",205,"8A","AZZAM FAISHAL",{"41":"S","49":"S","63":"S","65":"S","66":"S"}],["8A10",206,"8A","DEDEN HARDIANTO",{}],["8A11",207,"8A","DINAN HADYAN HANIF",{"70":"S","71":"S","72":"S"}],["8A12",208,"8A","HANIF ALTHAF RAMADHANI",{}],["8A13",209,"8A","ILYAS AL-HAKIM",{"42":"S","51":"S","58":"S","67":"S","68":"S","69":"S"}],["8A14",210,"8A","ISA FEHER BAGIS",{}],["8A15",211,"8A","LALU DANISH MIRZA AL FATIH MARTADINATA",{"47":"S","60":"S","79":"S"}],["8A16",212,"8A","LALU IYAS ALI AHMAD",{"36":"S","37":"S"}],["8A17",213,"8A","M. DETHA ALGHIFARY",{}],["8A18",214,"8A","M. FATONI",{}],["8A19",215,"8A","MUHAMMAD AL AFIIF MAULANA",{"30":"S"}],["8A20",216,"8A","MUHAMMAD ALBIMAWY",{}],["8A21",217,"8A","MUHAMMAD ALFA AL HAWARI",{}],["8A22",218,"8A","MUHAMMAD BILAL",{"32":"S","34":"S","35":"S","52":"I"}],["8A23",219,"8A","MUHAMMAD DHORFAN FUADY",{}],["8A24",220,"8A","MUHAMMAD IRSYAD HAFIDZ",{"44":"S","45":"S"}],["8A25",221,"8A","MUHAMMAD IZWAR RASYID",{}],["8A26",222,"8A","MUHAMMAD LUTHFI APRIAN NABHAN",{}],["8A27",223,"8A","MUHAMMAD NIZZAM KHARISMA",{"58":"S","69":"S","72":"S","73":"S","74":"S"}],["8A28",224,"8A","MUHAMMAD SULTAN",{"36":"S","37":"S","38":"S","39":"S","42":"S","43":"S","44":"S","45":"S","47":"S","48":"S","49":"S","50":"S","51":"S","60":"I","61":"S","66":"S","67":"S"}],["8A29",225,"8A","MUHAMMAD ZHAFIR ATZANY",{}],["8A30",226,"8A","MUSTAGFIRI ASROR",{}],["8A31",227,"8A","NABHAN KHALIL",{"40":"I","41":"I","42":"I","43":"I","44":"S","45":"S","47":"S","48":"S","49":"S","50":"S","51":"S","52":"S","53":"S","54":"S","56":"S","57":"S","58":"S","59":"S","60":"S","61":"S","62":"S","63":"S","64":"S","65":"S","66":"S","67":"S"}],["8A32",228,"8A","NIZAM",{}],["8A33",229,"8A","TAMIM ABDILLAH",{}],["8A34",230,"8A","THORIQ SALAM",{}],["8A35",231,"8A","UMAIR AL JUNDI",{"50":"S"}],["8A36",232,"8A","YAZID AWAD SEWET",{}],["8B1",233,"8B","ABBAS",{}],["8B2",234,"8B","ABDUL AZIZULHAKIM",{"22":"S","23":"S"}],["8B3",235,"8B","ABDURRAHMAN KHADAFI",{"17":"S","18":"S","22":"S","36":"A","37":"S","44":"A","50":"S","74":"A","79":"A"}],["8B4",236,"8B","ABDURROHMAN AR-ROSYAD WARDOYO",{"73":"S"}],["8B5",237,"8B","AHMAD MUSAYYIB",{}],["8B6",238,"8B","AHMAD NUBLI ALFATIH",{}],["8B7",239,"8B","AZHALLAH ZAYAN AGHLA",{"5":"S","6":"S","7":"S","8":"S","9":"S","16":"S","38":"S","46":"S","47":"S"}],["8B8",240,"8B","DHANIZAM AZ ZIKRI KASYAFANI AHMAD",{"73":"S"}],["8B9",241,"8B","FIRAS FAWAZ FATIH",{"21":"S","23":"S","39":"A","55":"S","68":"S","69":"S","71":"S"}],["8B10",242,"8B","FURQAN ALFATIR",{"45":"S","52":"S","59":"S","66":"S"}],["8B11",243,"8B","HISYAM RIZKI HIDAYAT",{"13":"A","21":"S","23":"S","36":"A","58":"S","59":"S","60":"S","61":"S"}],["8B12",244,"8B","KHALID ATTAURIQ",{"36":"A"}],["8B13",245,"8B","KHAN KARTAWIJAYA MADANI",{"69":"S"}],["8B14",246,"8B","MUHAMAD ILHAM BINTANG",{"21":"A","30":"S","50":"I","51":"S","52":"S","53":"I","54":"S","57":"A","58":"A","70":"S","75":"S"}],["8B15",247,"8B","MUHAMAD REZKY AFKHAR",{"22":"S","23":"S","51":"S","77":"S"}],["8B16",248,"8B","MUHAMMAD AL FATIH",{}],["8B17",249,"8B","MUHAMMAD AZAM FARZANA",{"23":"S","45":"A","64":"S","65":"S"}],["8B18",250,"8B","MUHAMMAD AZMI",{"30":"S","32":"S","60":"S","70":"S","71":"S","72":"S","73":"S","74":"S"}],["8B19",251,"8B","MUHAMMAD DINZA ALKHALIFI",{"36":"A","77":"I","78":"I","79":"I","80":"I"}],["8B20",252,"8B","MUHAMMAD FACHRI EL FIRAZ",{"41":"S","49":"S","51":"S","57":"S","70":"S","71":"S","72":"S"}],["8B21",253,"8B","MUHAMMAD FADHIL",{"37":"S","38":"S","39":"S","59":"S","60":"S"}],["8B22",254,"8B","MUHAMMAD FARHAN FURQON",{"19":"S","20":"S","21":"S","22":"S","23":"S","74":"I","79":"S","80":"I"}],["8B23",255,"8B","MUHAMMAD FATHIN RIDWAN",{"19":"S"}],["8B24",256,"8B","MUHAMMAD HAMIZ JAFAR",{"20":"S","30":"S","45":"A"}],["8B25",257,"8B","MUHAMMAD IBNU FARIS",{}],["8B-K235","","8B","(MUHAMMAD RAYHA RAFASYA --KE FULLDAY)",{"11":"S","12":"S","30":"S"}],["8B26",258,"8B","MUHAMMAD SALEH",{"30":"S","36":"A","37":"A","39":"A","40":"A","41":"I","43":"A","44":"A","45":"A","46":"A","47":"A","49":"A","50":"A","51":"A","54":"A","55":"A"}],["8B27",259,"8B","NALA FAUZAN ADZIMA",{"7":"S","45":"A","65":"S","67":"S","68":"S","69":"S","74":"A","76":"S"}],["8B28",260,"8B","NARARYA AZKA RAMADHAN",{"9":"S","11":"S","14":"S","16":"S","76":"S"}],["8B29",261,"8B","NIDZAM QOSIM",{}],["8B30",262,"8B","SHALLBAR MALIK JABBAR ISMAIL",{"36":"S","37":"I","39":"S"}],["8B31",263,"8B","SYAHIDURRAHMAN",{"36":"A","37":"I","52":"I"}],["8B32",264,"8B","TYAZQIRO ALIF SURYADIN",{}],["8B33",265,"8B","UNAIS HANIF BUDIMAN",{"23":"S","34":"T","64":"S"}],["8B34",266,"8B","YAZID ABDURRAHMAN",{"75":"S"}],["8B35",267,"8B","ZAIM OZIL SYAHMI",{"65":"S","66":"S","67":"S","68":"S","69":"S"}],["8C1",268,"8C","ABDURRAHMAN AL-FURQON",{"34":"T","36":"I","37":"S","44":"S","50":"S","51":"S","57":"S","58":"S","60":"S"}],["8C2",269,"8C","AHDA SYAKIRUL AFKAR",{}],["8C3",270,"8C","AINUL RIZKY",{}],["8C-K249","","8C","(ALI FAHREZA -- SANTRI KELUAR)",{"15":"S","16":"S","18":"S","19":"S","20":"S","21":"S","30":"S","31":"S","32":"S","34":"S","35":"S","37":"L","38":"L","40":"L","46":"L"}],["8C4",271,"8C","AUFAR BILAL SYAFIQ",{"56":"S"}],["8C5",272,"8C","BARIQ ABDUL AFIF",{"36":"I"}],["8C6",273,"8C","DANARHADIYYA AGRI",{}],["8C7",274,"8C","EMHA RAYYAN HAIKAL AL HAKIM",{"65":"S"}],["8C8",275,"8C","FIRDAUSI NUZULA",{"70":"I"}],["8C9",276,"8C","FITRAH KAMULA TALIANG",{"66":"S"}],["8C10",277,"8C","HAQQY HAYAZA",{}],["8C11",278,"8C","HASAN USMAN SEWET",{"30":"S","31":"S","32":"S"}],["8C12",279,"8C","KHAIRUL MIZAN",{"38":"S","40":"S","51":"A"}],["8C13",280,"8C","KINAN SAMAU'AL RAHMAN",{}],["8C14",281,"8C","MUHAMMAD ABBAD",{"42":"S","56":"S"}],["8C16",283,"8C","MUHAMMAD ALVITO ATHARIZ BAYNUKHO",{"31":"S","48":"S"}],["8C17",284,"8C","MUHAMMAD ARFA AL FAWWAZI",{}],["8C18",285,"8C","MUHAMMAD DIFA ELRAFIF",{"37":"I","42":"S","43":"S","44":"S"}],["8C19",286,"8C","MUHAMMAD FADHIL",{"14":"S","36":"I","37":"I"}],["8C20",287,"8C","MUHAMMAD FAID ADLIHAQ",{"32":"S","34":"S","35":"S"}],["8C21",288,"8C","MUHAMMAD HAFIDZ",{"41":"S","42":"S","43":"S","44":"S"}],["8C22",289,"8C","MUHAMMAD ILHAM BADRUSSALAM",{"36":"I","37":"I"}],["8C23",290,"8C","MUHAMMAD KHALIFA GHAISANI",{"64":"I","65":"I","66":"I"}],["8C24",291,"8C","MUHAMMAD SALMAN AL FARISI",{}],["8C25",292,"8C","MUSYARI ROSYID",{}],["8C26",293,"8C","NAUFAL ADINURRAHMAN",{"30":"S","31":"S","60":"S"}],["8C27",294,"8C","NAYIF ALQADRI",{}],["8C28",295,"8C","QUSAY",{}],["8C29",296,"8C","SALEM OSAMA MA'DAN",{"57":"S"}],["8C30",297,"8C","SALIM ABDULLAH GUNAWAN",{"20":"S","21":"S","80":"A"}],["8C31",298,"8C","SYAHMI ZABIR",{"56":"S"}],["8C32",299,"8C","SYAKIR",{"20":"S"}],["8C33",300,"8C","UWAYS ABDURRAHMAN",{"18":"S","19":"S","20":"S","21":"S","30":"S","31":"S","32":"S","56":"S","57":"S"}],["8C34",301,"8C","WIFA ASYROFI",{}],["8C15",282,"8C","MUHAMMAD AHSANUL FATHIR",{"19":"S","20":"S","21":"S","34":"S","37":"I","51":"A","58":"S","64":"S","65":"S","70":"S","71":"S","72":"S","78":"S"}],["8D1",302,"8D","ALFATH BHUMI ARSAKHA",{"45":"S","46":"S","64":"S"}],["8D2",303,"8D","ARSHALAN MUHAMMAD FERALVO",{"58":"S","75":"S"}],["8D3",304,"8D","ATAN ALFATIH TOSAMAN",{"58":"S"}],["8D4",305,"8D","ATMADEVA HAYUMERTA",{"43":"S","54":"S","55":"S","60":"S","67":"S"}],["8D5",306,"8D","AUFA IMADUDDIN",{"31":"S","32":"S","33":"S"}],["8D6",307,"8D","BUMI ABDI NEGARA",{"31":"S","47":"S","63":"S"}],["8D7",308,"8D","DZAKWAN TSAMIR ARRAHMAN",{"44":"S","55":"S"}],["8D8",309,"8D","FATHIR AKMAL RABBANI",{"65":"S","80":"S"}],["8D9",310,"8D","FATHIR ALI AL HUSSEINI",{}],["8D10",311,"8D","FAWWAZ BADRUTAMAM",{"61":"S","65":"S","71":"S","79":"S"}],["8D11",312,"8D","FAYAD FADILAH FAIRUZ AMANULLAH",{"31":"S","44":"S","45":"S","49":"S","50":"S","51":"S"}],["8D12",313,"8D","HANIF HAWARI",{}],["8D13",314,"8D","KHALID ALHUDRI",{"41":"S","50":"S","52":"S","53":"S"}],["8D14",315,"8D","LALU AKHTAR TSAQIF GUNAWAN",{}],["8D15",316,"8D","LALU AZZAM ABDURRAASYID ROMADHONI",{"31":"S"}],["8D16",317,"8D","LALU MUHAMMAD ZEVIAN ALTHAF",{"49":"S","50":"S"}],["8D17",318,"8D","M APRIANSYAH",{}],["8D18",319,"8D","M. DZAKWAN KHAFADY",{}],["8D19",320,"8D","M.SAYYID RAZIQ AL FATIH",{}],["8D20",321,"8D","MAULANA KHALIL ACHMAD",{"36":"S","43":"S","44":"S","45":"S","49":"S","51":"S","52":"S","57":"I","60":"S","74":"S"}],["8D21",322,"8D","MUHAMAD RIZKY KATSIRO",{"75":"S"}],["8D22",323,"8D","MUHAMMAD AFLAH KHALAF KASMAN",{"47":"S"}],["8D23",324,"8D","MUHAMMAD FARID AZFAR",{"31":"S"}],["8D24",325,"8D","MUHAMMAD HABIB ASLAM",{"48":"S","70":"S"}],["8D25",326,"8D","MUHAMMAD LUKMAN ALFAIQ",{}],["8D26",327,"8D","MUHAMMAD NAYYIF",{"31":"S"}],["8D27",328,"8D","MUHAMMAD RAIHAN PUTRA FIRMANDA",{"36":"S","38":"S","39":"S","62":"S","63":"S","64":"S"}],["8D28",329,"8D","MUHAMMAD RIZKI ANUGRAH",{"45":"S","46":"S","47":"S","51":"S","57":"S","58":"S"}],["8D29",330,"8D","MUHAMMAD RIZKY ALHAKIM",{}],["8D30",331,"8D","MUHAMMAD SYAFIQ ARKAN",{"40":"S","52":"S","66":"S","69":"S","75":"S"}],["8D31",332,"8D","MUHAMMAD SYAHRIZA RIVAI",{"31":"S","45":"S","46":"S","57":"S","60":"S","63":"I","64":"S","65":"S"}],["8D32",333,"8D","NIKO SATYA ATMAJA",{}],["8D33",334,"8D","RIDHO MARTA DINATA",{}],["8D34",335,"8D","YUSUF KAMIL",{}],["8D35",336,"8D","ZAID UBAIDILLAH",{}],["80",337,"8E","ABDURRAHMAN AHMAD",{"57":"I"}],["800",338,"8E","ABDURRAHMAN ZAYID",{"30":"S"}],["8000",339,"8E","ADITYA PUTRA WIDANI",{"1":"S","2":"S","22":"S","23":"S","36":"A","68":"S"}],["80000",340,"8E","ADZKA INSANUL ARIF",{}],["800000",341,"8E","AMMAR ABDURRAZZAQ",{"2":"S","13":"I"}],["8E-K321","","8E","(ANUGERAH RAZA KHASYI -- SANTRI KELUAR)",{"2":"A","13":"I","15":"A","17":"S","34":"A"}],["8000000",342,"8E","ATFAL RAMADHAN",{}],["8E-K323","","8E","(ATHIF --SANTRI KELUAR)",{"8":"S","9":"S","10":"S","11":"S","30":"S","42":"S"}],["80000000",343,"8E","AYMAN SULTAN AYUBI",{}],["800000000",344,"8E","BILAL",{}],["8000000000",345,"8E","DEKA SAMUDERA",{"9":"S","22":"S","23":"S","36":"I","44":"S","61":"S"}],["80000000000",346,"8E","FATHI AIMAN EL HARIS",{"1":"S","2":"S","3":"S","8":"S","9":"S","10":"S","11":"S","12":"S","36":"I"}],["800000000000",347,"8E","FATHIR DZAKWAN RAMADHAN",{"46":"S","59":"S","68":"S"}],["8000000000000",348,"8E","FATIH EL ROZZA",{}],["80000000000000",349,"8E","FI ZHILALIT TAUHID",{}],["800000000000000",350,"8E","FURQON AZKA IBRAHIM",{}],["8000000000000000",351,"8E","IBNU NABIL MANULLANG",{"15":"S","16":"S","17":"S"}],["80000000000000000",352,"8E","JA'FAR ABDUL HALIM",{"13":"S","42":"S","46":"S"}],["8E-K334","","8E","(KAFKA APULA -- SANTRI KELUAR)",{"23":"S"}],["800000000000000000",353,"8E","LALU BASRI RAHMAN",{"4":"S","5":"S","6":"S","7":"S","22":"S","23":"S","36":"A","57":"S","59":"S"}],["8000000000000000000",354,"8E","LALU SANDY AL FARISI",{"1":"S","2":"S","3":"S","4":"S","19":"S","20":"S","22":"S","23":"S","59":"S"}],["80000000000000000000",355,"8E","M. ALI SAPUTRA HIDAYAT",{"22":"S","23":"S","59":"S","61":"S"}],["800000000000000000000",356,"8E","M. ALIF SIDIK",{"7":"S","8":"S","23":"S"}],["8000000000000000000000",357,"8E","M. RIZKY FANRI ADHA",{"14":"S"}],["80000000000000000000000",358,"8E","MOCHAMMAD RAYSHA OEMAR",{"23":"S","36":"A","61":"S","62":"S"}],["799999999999999932891136",359,"8E","MUH.UWAIS AL QORNI",{}],["7999999999999999865782272",360,"8E","MUHAMMAD ARSYAD AL BUKHORI",{"23":"S"}],["80000000000000007247757312",361,"8E","MUHAMMAD FATHIH",{"23":"S","30":"S","59":"I","61":"I","62":"I"}],["800000000000000038117834752",362,"8E","MUHAMMAD GHOFIQI ARRAYYAN",{"13":"I","23":"S"}],["8000000000000000106300440576",363,"8E","MUHAMMAD RAFIE IBRAHIM",{"68":"S"}],["79999999999999996664957894656",364,"8E","MUHAMMAD UWAIS AL QORNY",{}],["799999999999999931465206857728",365,"8E","MUHAMMAD ZIBAN",{"59":"I"}],["8000000000000000159076998709248",366,"8E","MUHAMMAD ZIDAN ALI AKBAR",{}],["79999999999999997087170359721984",367,"8E","NAUFAL RIZKY ADZ-DZAKY",{"38":"I","40":"I","41":"I","42":"I","44":"I","46":"I"}],["800000000000000042929297635147776",368,"8E","NAVILA AL KAUSAR",{"46":"S","62":"S"}],["9A1",393,"9A","ABDILLAH FAWAZ ADZZIKRY",{"6":"S","10":"S","34":"A","37":"A","38":"S","39":"S","46":"S"}],["9A2",394,"9A","AHMAD ALIFADWAN DZAKIRMANSYAH",{"6":"S","7":"S","8":"S","10":"S","14":"S","15":"S","16":"S","34":"S","35":"S","37":"A","45":"S","49":"A","62":"S","63":"S","66":"S","69":"S"}],["9A3",395,"9A","AHZA IMTIAS",{"4":"S","5":"S","6":"S","7":"S","8":"S","24":"S"}],["9A4",396,"9A","ALTAIR FATIH MUHAMMAD",{"24":"S","75":"I","77":"I","78":"I"}],["9A5",397,"9A","AMIRUL SHOLEH",{"37":"A","41":"S"}],["9A6",398,"9A","ASLAM AROFI",{"71":"S","73":"S"}],["9A7",399,"9A","BAGAS ERVITO",{"21":"S"}],["9A8",400,"9A","FARIS RAFIE AS'ARY",{"5":"A","13":"S","14":"S","15":"S","16":"S","17":"S","21":"S","24":"S","30":"S","35":"A","36":"S","37":"S","38":"S","42":"S","45":"S","49":"A","51":"A","53":"T","59":"A","60":"I","75":"S"}],["9A9",401,"9A","FAYYADH IFAT ASSYARIF",{}],["9A10",402,"9A","GHAISAN HARISANDY",{"14":"I","34":"S","35":"S","40":"S","61":"S","77":"S"}],["9A11",403,"9A","IYADH IBNU MUNAWAR",{}],["9A12",404,"9A","KHAIRIL FAHMI HUDA",{"36":"I"}],["9A13",405,"9A","L. FERDIANSYAH AMMAR AL-FATIH",{"23":"S","24":"S"}],["9A14",406,"9A","LALU EZRA RAFEE AL RASYID",{}],["9A15",407,"9A","M. FADHIL ZAHRAN",{"20":"S","24":"S","37":"S","38":"S","39":"S","42":"S","45":"S","51":"A","53":"A","62":"A","66":"L","71":"S","77":"A"}],["9A16",408,"9A","M. FIKRI AZHARI",{"41":"S","42":"S","53":"A","59":"A","63":"S"}],["9A17",409,"9A","M. NAYAKA ABHIYANTA AL FAYYADH",{}],["9A18",410,"9A","M. ZIYAN HALIM",{"21":"S","35":"S","53":"A"}],["9A19",411,"9A","MOH. ZAKY FIRMANSYAH",{"22":"I","23":"I","24":"I","37":"A","41":"A","53":"A"}],["9A20",412,"9A","MUHAMMAD",{}],["9A21",413,"9A","MUHAMMAD AHLAM DZULFADLI",{"21":"S","34":"S","37":"A","53":"A"}],["9A-K372","","9A","(MUHAMMAD ARKHA IBRA SURYA -- KELUAR)",{"5":"S","10":"S","16":"S","24":"S","38":"S","39":"A","40":"S","42":"A"}],["9A22",414,"9A","MUHAMMAD BAGAS PRATAMA",{"20":"S","21":"S","49":"S","50":"S","51":"S"}],["9A23",415,"9A","MUHAMMAD FATHIN",{"51":"A","59":"A","69":"A","71":"S"}],["9A24",416,"9A","MUHAMMAD ZAHY IZDIHAR SYARIEF",{"1":"S","24":"S","30":"S","31":"S","38":"A","75":"S","77":"S"}],["9A25",417,"9A","MUHAMMAD ZHAFRAN ARKAN",{"5":"S","21":"S","36":"S","38":"S","39":"S","51":"A"}],["9A26",418,"9A","TEGUH LINGGA AZHARI",{"53":"A"}],["9A27",419,"9A","UMAIR",{"37":"S","51":"A","53":"A","59":"A","77":"S"}],["9A28",420,"9A","ZENITH ZETTA RINJANI",{"1":"S","5":"A","6":"S","8":"S","9":"S","10":"S","21":"S","35":"A","36":"S","37":"S","38":"S","39":"S","51":"A","53":"A","59":"A","63":"S"}],["9B1",421,"9B","ABDULLAH FAWWAZ SALIM",{"24":"I","75":"I"}],["9B2",422,"9B","ABDURAHIM ZHORIF",{"22":"S","23":"S","54":"I"}],["9B3",423,"9B","AFFAN EL RAFIF",{"24":"S"}],["9B4",424,"9B","AHMAD ABAS",{"17":"S","23":"S","30":"S","34":"T","50":"S","53":"S","54":"S","62":"S","65":"S","72":"S"}],["9B5",425,"9B","ARIF RAHMAN",{"24":"S"}],["9B6",426,"9B","DIHYAH AFNAN",{"23":"S","32":"S","77":"S"}],["9B7",427,"9B","FATHIR MUBARAK BIN TAHIR",{"9":"S","10":"S","12":"S","30":"S","31":"S","32":"S","39":"S","40":"S","41":"S","49":"S","55":"S","56":"S","61":"S","66":"S","73":"S","74":"A","75":"S"}],["9B8",428,"9B","HAIKAL KAMAL",{"23":"S","24":"S","49":"I","56":"I","60":"S","61":"S"}],["9B9",429,"9B","HUDZAIFAH AL GHAZWAN",{"21":"S","30":"S","36":"S","37":"S","57":"A","58":"S","59":"S","60":"S","61":"S","75":"S"}],["9B10",430,"9B","HUMAINI HANDREANANTO",{"65":"S","66":"S"}],["9B11",431,"9B","HUSAIN ABDURACHMAN SEWET",{"47":"S","73":"S"}],["9B12",432,"9B","IZAS MUHAMAD ALFATIH",{"54":"S"}],["9B13",433,"9B","JIYAD MUNTASHIR",{"16":"S","21":"S","22":"I","23":"I","24":"S","34":"S","42":"S","43":"S","44":"S","45":"S","46":"S","57":"A","61":"S","72":"S"}],["9B14",434,"9B","M. FAHARIL",{"16":"S","17":"S","21":"S","22":"A","24":"S","34":"T","36":"A","37":"A","38":"A","39":"A","42":"T","43":"T","44":"T","74":"A"}],["9B15",435,"9B","M. RAYHAN AS-SYAWAL",{"40":"S"}],["9B16",436,"9B","M. ZIYADFAIZAN ALFIJMI",{}],["9B17",437,"9B","MOH AMIN ALKHOLIDIN",{"11":"S","16":"S","17":"S","21":"S","23":"S","24":"S","34":"T","36":"A","37":"A","38":"A","42":"T","43":"T","44":"T","74":"A"}],["9B18",438,"9B","MU'AFA KHOIR MIDROR",{}],["9B19",439,"9B","MUHAMMAD ALFARIDZZY",{"10":"S","15":"S","17":"S","22":"A","24":"S","34":"T","36":"A","38":"A","39":"A","42":"T","43":"T","44":"S","55":"T","57":"A","63":"L","64":"L","67":"S","74":"A"}],["9B20",440,"9B","MUHAMMAD ALTAF",{"17":"S","22":"S","23":"S","36":"A","38":"A","48":"S","66":"A"}],["9B21",441,"9B","MUHAMMAD FADIL AL FARISI",{"30":"S","31":"S","57":"S","58":"S","59":"S"}],["9B22",442,"9B","MUHAMMAD ISA",{"1":"S","3":"S","22":"S","45":"S"}],["9B23",443,"9B","MUHAMMAD YUSUF MIRZA HIDAYATULLAH",{"40":"S","41":"S","72":"S"}],["9B24",444,"9B","MUHAMMAD ZIAN ABDULLAH",{}],["9B25",445,"9B","NADHIF SYAIKUL ISLAM",{"3":"S","12":"A","15":"S","16":"S","21":"S","23":"S","24":"S","38":"A","39":"A","48":"S","54":"S","55":"S","57":"A","64":"S","65":"S","66":"S","73":"S","74":"A"}],["9B26",446,"9B","NAUFAL FAUZI",{"3":"S","12":"A","23":"I","39":"S","40":"S","48":"S","74":"A"}],["9B27",447,"9B","RAZZAN ABIYYU ASSABIL",{"44":"S","56":"I"}],["9B28",448,"9B","RIFQY HANIF MAULANA",{"70":"A","71":"A","72":"S","73":"S","74":"A"}],["9B29",449,"9B","RIJAL AYMAN HASAN",{"23":"I","44":"S","77":"S"}],["9B30",450,"9B","SALEH FATHY BOBSAID",{"10":"S","11":"S","12":"S"}],["9B31",451,"9B","SYAMIL YASSIR BALBEID",{"12":"A","23":"I","57":"I","58":"I","59":"I","75":"A","76":"A"}],["9B32",452,"9B","THORIQ MOHAMAD ZIYAD",{"1":"S","3":"I"}],["9B33",453,"9B","YAZID ACHMAD SYAFIQ BAGIS",{"60":"S","74":"A"}],["9C1",454,"9C","ADZKA RAFA AL FATIH",{}],["9C2",455,"9C","AFFAN KHATIBUL UMAM",{"9":"S","10":"S","17":"S","20":"S","42":"S"}],["9C3",456,"9C","AHMAD FAWWAZ AFIFI",{"41":"S","42":"S","43":"S","57":"S","72":"S"}],["9C4",457,"9C","AYYUB",{"7":"S","8":"S","23":"S","45":"S","46":"S","47":"S","48":"S","49":"S","50":"S","51":"S"}],["9C5",458,"9C","AZFARI AL BUKHARI",{}],["9C6",459,"9C","DANIAL AZZAM ADYATMA",{"19":"S","35":"S","36":"I","37":"I","38":"I","39":"I","63":"S","64":"S"}],["9C7",460,"9C","FAHIM ABDULLOH",{"34":"S","56":"I","57":"S"}],["9C8",461,"9C","FAHRI ZAFRAN KHAIRI",{"11":"S","15":"S","22":"L","23":"L","34":"S","39":"S","44":"S","46":"S","72":"S","74":"S","80":"S"}],["9C9",462,"9C","FAIRUZ ALMA DZAKI",{"2":"S","9":"S","10":"S","11":"S","14":"S","22":"L","23":"L","34":"S","39":"S","43":"S","54":"I","55":"I","56":"I","63":"I","64":"I","65":"I","66":"I","67":"I","68":"I","69":"I","70":"I","71":"I","72":"I","73":"I","74":"I","78":"S"}],["9C10",463,"9C","FARZAN ALMER SHAKY",{"13":"S","14":"S","18":"S","19":"S","20":"S","21":"S","22":"S"}],["9C11",464,"9C","FATHIR SAYYAF HAJID",{"7":"S","8":"S","11":"S","18":"S","39":"S","46":"S","47":"S","48":"S","74":"S"}],["9C12",465,"9C","FAWWAZ SYAMIL GHIFARI",{"13":"S","14":"S","23":"L","34":"S","35":"S","55":"S","56":"S","63":"S","64":"S","74":"S"}],["9C13",466,"9C","HANIF RAZIN ATHALLAH",{"34":"S"}],["9C14",467,"9C","IKHWAN ZHAFRAN ARIYANTONO",{"7":"S","8":"S","11":"S","13":"S","14":"S","57":"S"}],["9C15",468,"9C","ILYAS HELMI HIZAM",{"23":"S","42":"S","43":"S"}],["9C16",469,"9C","ILYAS MUJAHID AKBAR",{}],["9C17",470,"9C","JAVA RAJENDRA AL WAFI",{}],["9C18",471,"9C","LALU MUHAMMAD YAZID MAULANA",{"17":"S","18":"S","19":"S","20":"S","35":"S","40":"S","42":"S","48":"S","77":"S"}],["9C19",472,"9C","MUHAMAD RHEZA DWI PUTRA",{"30":"S","35":"S","36":"S","37":"S","38":"S","50":"I","51":"S","55":"S","56":"S","57":"S","58":"S","59":"S","60":"S","61":"S","63":"S","66":"S"}],["9C20",473,"9C","MUHAMMAD DAFFA AR RAYYAN",{"1":"S","9":"S","12":"S","35":"A"}],["9C21",474,"9C","MUHAMMAD FARRAS ALIMUDDIN",{"14":"S","57":"S","66":"S","67":"S","68":"S"}],["9C22",475,"9C","MUHAMMAD JALILUDIN AL HAFIDZ",{"40":"S","43":"S","56":"S"}],["9C23",476,"9C","MUHAMMAD MUSA",{"69":"S"}],["9C24",477,"9C","MUHAMMAD RIFAL FADLAN",{}],["9C25",478,"9C","MUHAMMAD RIFQI AKBAR",{"15":"S","45":"S","46":"S","47":"S","48":"S","49":"S","74":"S"}],["9C26",479,"9C","MUHAMMAD YAFI' 'AMMAR Y.",{"7":"S"}],["9C-K439","","9C","(MUHAMMAD ZAIN --SANTRI KELUAR)",{}],["9C27",480,"9C","MUJAHIDIN",{"44":"S"}],["9C28",481,"9C","MUSH'AB RIFKI AL BAKRI",{"39":"S","45":"S","51":"S","57":"S","58":"S","61":"S","67":"S","80":"S"}],["9C29",482,"9C","SABIQ ELFATTAN KURNIAWAN",{"54":"S","55":"S","64":"S","65":"S","66":"S","67":"S"}],["9C30",483,"9C","UWAIS BIN LUTHFIE ABDAT",{"9":"S","15":"S","17":"S","21":"S","57":"S","59":"S","69":"S"}],["9C31",484,"9C","YAZID ABDUL QODIR",{}],["9C32",485,"9C","ZIYAN FAKHRI",{}],["9D1",486,"9D","ABDULLAH HIDAYAT",{"30":"S"}],["9D2",487,"9D","ABDULLAH SYAMIL HAIDAR",{"30":"S","38":"A","40":"A","41":"A","42":"T","43":"T","57":"S","62":"A","66":"S","75":"A"}],["9D3",488,"9D","AGUNG RIZKY PRASOJO",{"2":"I","3":"I","4":"I","5":"I","19":"S","57":"S","68":"S"}],["9D4",489,"9D","AHMAD RAFIQ",{"2":"S","19":"S","20":"S","42":"T","57":"S","77":"A"}],["9D5",490,"9D","AKHTAR NIZAM BUKHARI",{"8":"S","16":"S","19":"S","20":"S","63":"S","71":"S"}],["9D6",491,"9D","ALBY FACHRI",{"19":"S","38":"S","40":"S","42":"S","43":"S","63":"S","65":"S","71":"S"}],["9D7",492,"9D","ALIF SYAFIQ IBRAHIM",{"16":"A","19":"S","20":"S","21":"S","42":"T","57":"S","74":"S","75":"A"}],["9D8",493,"9D","ALIIF RASYID MUZHAFFAR",{"13":"S"}],["9D9",494,"9D","ARVIN NAOVAL SARIP",{}],["9D10",495,"9D","AUFAR AZKA SHIDDIQ",{"11":"S","40":"S","49":"S"}],["9D11",496,"9D","DAVI CHANDRA ELMESSIA",{}],["9D12",497,"9D","DAYYAN ALHANIF HARYONO",{}],["9D13",498,"9D","DEFRAN AIMAR BAFADAL",{"1":"A","2":"I","3":"I","36":"S","57":"S","58":"S","59":"S","75":"A","76":"A","77":"A"}],["9D14",499,"9D","ELANG PUTRA AMRULLAH",{"62":"A","63":"S"}],["9D15",500,"9D","GALIH MAHER ABDULLAH",{"1":"A","2":"S","19":"A","33":"S","40":"A","41":"T","42":"T","63":"S","74":"S"}],["9D16",501,"9D","GHUDZAMIR NURHAN HAJIRI",{"16":"A","19":"A","21":"S","38":"S","42":"A","66":"S","74":"S","77":"A"}],["9D17",502,"9D","LALU MAHARAYA SAKHA SUADAYA",{"11":"S","32":"S","33":"S","36":"S","41":"T","42":"T","43":"T","59":"S","67":"S"}],["9D18",503,"9D","MOHAMAD ATHAA ASQOLANIY",{"40":"S"}],["9D19",504,"9D","MUH. HILMI",{"14":"S","16":"S","19":"A","30":"S","31":"S","32":"S"}],["9D20",505,"9D","MUHAMAD HILMI FAIQ TAUFIK",{"31":"S","32":"S"}],["9D21",506,"9D","MUHAMMAD AL FATIH RAHMAN",{"33":"S","35":"S","36":"S","38":"S","43":"S","46":"S","57":"S","58":"S","59":"S","63":"S","64":"S","65":"S","67":"I","68":"I","75":"A"}],["9D22",507,"9D","MUHAMMAD JIHADUL ISLAM",{"1":"A","2":"A","16":"A","19":"S","21":"S"}],["9D23",508,"9D","MUHAMMAD NAWWAF AL MUSTAWI",{"1":"A","2":"A","16":"A","19":"A","33":"S","38":"T","40":"T","41":"T","42":"T","43":"T","46":"S","57":"S","58":"S","59":"S","74":"S","75":"A","76":"A"}],["9D24",509,"9D","MUHAMMAD YUSUF BALWE'EL",{"30":"I","31":"I","54":"A","66":"S","73":"S"}],["9D25",510,"9D","NUR ADAM AL-KHALIDY",{"1":"A","43":"T"}],["9D26",511,"9D","RAAFA ASYURO",{"2":"A","16":"A","36":"A","38":"S","41":"T","54":"A","66":"S","74":"S"}],["9D27",512,"9D","SAYYID ABDILLAH HANIF",{"19":"A","30":"I","31":"I","41":"T","42":"T"}],["9D28",513,"9D","SUDAIS GHIZLAN GHIFARRY",{"16":"A","41":"T","42":"T"}],["9D29",514,"9D","SYAFIIQ ABDULLAH AL BAKRI",{"2":"A","16":"A"}],["9D30",515,"9D","UQBAH UBAIDILLAH KAUTSAR",{"16":"S","57":"S","58":"S","59":"S"}],["9D31",516,"9D","USAID",{"16":"A","33":"T","35":"T","36":"T","38":"A","40":"T","41":"A","42":"T","43":"T","54":"A","57":"S","74":"S"}],["9D32",517,"9D","YUSUF MUSTAFA",{"2":"A","16":"S","19":"A","32":"S","33":"S","35":"S","38":"T","40":"A","41":"A","42":"A","43":"T","49":"A","57":"S","66":"S","71":"L","72":"L","73":"L","74":"S"}]]};
+
+const ALL_DATES = RAW_DATA.dates;
+const STUDENTS = RAW_DATA.rows.map((r, idx) => ({
+  idx,
+  kode: r[0],
+  no: r[1],
+  kls: r[2],
+  nama: r[3],
+  isKeluar: r[3].startsWith('('),
+  events: r[4]
+}));
+
+const STATUS_LABELS = {
+  'S': 'Sakit',
+  'I': 'Izin',
+  'A': 'Alpa / Tanpa Keterangan',
+  'T': 'Terlambat',
+  'L': 'Pindah / Skorsing'
+};
+
+const HARI_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function formatDateID(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return `${HARI_ID[dt.getDay()]}, ${String(d).padStart(2, '0')} ${BULAN_ID[m - 1]} ${y}`;
+}
+
+function formatShortDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
+}
+
+let currentTab = 'rekap';
+let filteredStudents = [];
+let activeDateIndices = [];
+
+function onMonthChange() {
+  const val = document.getElementById('filterBulan').value;
+  const sEl = document.getElementById('filterStart');
+  const eEl = document.getElementById('filterEnd');
+  if (val === 'ALL') {
+    sEl.value = '2026-08-01';
+    eEl.value = '2026-11-28';
+  } else if (val === '2026-08') {
+    sEl.value = '2026-08-01';
+    eEl.value = '2026-08-31';
+  } else if (val === '2026-09') {
+    sEl.value = '2026-09-01';
+    eEl.value = '2026-09-30';
+  } else if (val === '2026-10') {
+    sEl.value = '2026-10-01';
+    eEl.value = '2026-10-31';
+  } else if (val === '2026-11') {
+    sEl.value = '2026-11-01';
+    eEl.value = '2026-11-28';
+  }
+  applyFilters();
+}
+
+function resetFilters() {
+  document.getElementById('filterKelas').value = 'ALL';
+  document.getElementById('filterBulan').value = 'ALL';
+  document.getElementById('filterStart').value = '2026-08-01';
+  document.getElementById('filterEnd').value = '2026-11-28';
+  document.getElementById('filterStatus').value = 'ALL';
+  document.getElementById('searchInput').value = '';
+  document.getElementById('sortSelect').value = 'DEFAULT';
+  applyFilters();
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  ['rekap', 'matrix', 'kelas'].forEach(t => {
+    const view = document.getElementById('view' + t.charAt(0).toUpperCase() + t.slice(1));
+    const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+    if (t === tab) {
+      view.classList.remove('hidden');
+      btn.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+    } else {
+      view.classList.add('hidden');
+      btn.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+    }
+  });
+  if (tab === 'matrix') renderMatrix();
+  if (tab === 'kelas') renderKelasSummary();
+}
+
+function applyFilters() {
+  const kls = document.getElementById('filterKelas').value;
+  const startDt = document.getElementById('filterStart').value || '2026-08-01';
+  const endDt = document.getElementById('filterEnd').value || '2026-11-28';
+  const statusFilter = document.getElementById('filterStatus').value;
+  const query = document.getElementById('searchInput').value.trim().toLowerCase();
+  const sortBy = document.getElementById('sortSelect').value;
+
+  // Determine active date indices within [startDt, endDt]
+  activeDateIndices = [];
+  ALL_DATES.forEach((d, i) => {
+    if (d >= startDt && d <= endDt) activeDateIndices.push(i);
+  });
+  const activeSet = new Set(activeDateIndices);
+
+  let totS = 0, totI = 0, totA = 0, totT = 0, totL = 0;
+
+  filteredStudents = [];
+  for (const st of STUDENTS) {
+    if (kls !== 'ALL' && st.kls !== kls) continue;
+    if (query && !st.nama.toLowerCase().includes(query) && !st.kode.toLowerCase().includes(query)) continue;
+    if (statusFilter === 'ACTIVE_ONLY' && st.isKeluar) continue;
+
+    let s = 0, i = 0, a = 0, t = 0, l = 0;
+    for (const [dIdxStr, code] of Object.entries(st.events)) {
+      const dIdx = Number(dIdxStr);
+      if (!activeSet.has(dIdx)) continue;
+      if (code === 'S') s++;
+      else if (code === 'I') i++;
+      else if (code === 'A') a++;
+      else if (code === 'T') t++;
+      else if (code === 'L') l++;
+    }
+    const totalAbsen = s + i + a + l; // Ketidakhadiran penuh (tanpa terlambat)
+    const totalAll = totalAbsen + t;
+
+    if (statusFilter === 'HAS_ABSENCE' && totalAll === 0) continue;
+    if (statusFilter === 'PERFECT' && (totalAll > 0 || st.isKeluar)) continue;
+    if (statusFilter === 'S' && s === 0) continue;
+    if (statusFilter === 'I' && i === 0) continue;
+    if (statusFilter === 'A' && a === 0) continue;
+    if (statusFilter === 'T' && t === 0) continue;
+    if (statusFilter === 'L' && l === 0) continue;
+
+    totS += s; totI += i; totA += a; totT += t; totL += l;
+    filteredStudents.push({ ...st, s, i, a, t, l, totalAbsen, totalAll });
+  }
+
+  if (sortBy === 'TOTAL_DESC') filteredStudents.sort((x, y) => y.totalAbsen - x.totalAbsen || y.t - x.t || x.idx - y.idx);
+  else if (sortBy === 'A_DESC') filteredStudents.sort((x, y) => y.a - x.a || y.totalAbsen - x.totalAbsen || x.idx - y.idx);
+  else if (sortBy === 'S_DESC') filteredStudents.sort((x, y) => y.s - x.s || y.totalAbsen - x.totalAbsen || x.idx - y.idx);
+  else if (sortBy === 'I_DESC') filteredStudents.sort((x, y) => y.i - x.i || y.totalAbsen - x.totalAbsen || x.idx - y.idx);
+  else if (sortBy === 'T_DESC') filteredStudents.sort((x, y) => y.t - x.t || y.totalAbsen - x.totalAbsen || x.idx - y.idx);
+
+  // Update KPIs
+  const aktifCount = filteredStudents.filter(x => !x.isKeluar).length;
+  const keluarCount = filteredStudents.length - aktifCount;
+  document.getElementById('kpiTotalSantri').textContent = filteredStudents.length;
+  document.getElementById('kpiSubSantri').textContent = keluarCount > 0 ? `${aktifCount} aktif, ${keluarCount} keluar` : `${aktifCount} santri aktif`;
+  document.getElementById('kpiS').textContent = totS;
+  document.getElementById('kpiI').textContent = totI;
+  document.getElementById('kpiA').textContent = totA;
+  document.getElementById('kpiT').textContent = totT;
+  document.getElementById('kpiL').textContent = totL;
+  document.getElementById('rekapCountBadge').textContent = filteredStudents.length + ' Santri';
+  document.getElementById('printSubtitle').textContent = `Kelas: ${kls === 'ALL' ? 'Semua Kelas (7A–9D)' : kls} | Periode: ${formatDateID(startDt)} s.d. ${formatDateID(endDt)} | Jumlah Hari Laporan: ${activeDateIndices.length} hari`;
+
+  renderRekapTable();
+  if (currentTab === 'matrix') renderMatrix();
+  if (currentTab === 'kelas') renderKelasSummary();
+}
+
+function renderRekapTable() {
+  const tbody = document.getElementById('rekapTableBody');
+  if (filteredStudents.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="11" class="py-10 text-center text-slate-400 font-medium">Tidak ada data santri yang sesuai dengan filter.</td></tr>`;
+    return;
+  }
+
+  const rowsHtml = filteredStudents.map(st => {
+    const rowBg = st.isKeluar ? 'bg-slate-100/80 text-slate-500' : 'hover:bg-slate-50';
+    const kodeDisp = st.kode.includes('-K') ? '<span class="text-[11px] italic text-slate-400">Keluar</span>' : `<span class="font-mono text-xs font-semibold text-slate-600">${st.kode}</span>`;
+    return `
+      <tr class="${rowBg} transition">
+        <td class="py-2.5 px-3.5 text-center text-xs font-semibold text-slate-500">${st.no || '-'}</td>
+        <td class="py-2.5 px-3.5">${kodeDisp}</td>
+        <td class="py-2.5 px-3.5 text-center"><span class="px-2 py-0.5 rounded bg-slate-200/70 text-slate-800 text-xs font-bold">${st.kls}</span></td>
+        <td class="py-2.5 px-3.5 font-semibold ${st.isKeluar ? 'italic text-slate-500' : 'text-slate-900'}">${st.nama}</td>
+        <td class="py-2.5 px-3 text-center font-bold ${st.s > 0 ? 'text-amber-700 bg-amber-50/60' : 'text-slate-300'}">${st.s}</td>
+        <td class="py-2.5 px-3 text-center font-bold ${st.i > 0 ? 'text-blue-700 bg-blue-50/60' : 'text-slate-300'}">${st.i}</td>
+        <td class="py-2.5 px-3 text-center font-bold ${st.a > 0 ? 'text-red-700 bg-red-50/60' : 'text-slate-300'}">${st.a}</td>
+        <td class="py-2.5 px-3 text-center font-bold ${st.t > 0 ? 'text-purple-700 bg-purple-50/60' : 'text-slate-300'}">${st.t}</td>
+        <td class="py-2.5 px-3 text-center font-bold ${st.l > 0 ? 'text-slate-700 bg-slate-100' : 'text-slate-300'}">${st.l}</td>
+        <td class="py-2.5 px-3.5 text-center">
+          ${st.totalAbsen > 0
+            ? `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold ${st.a >= 3 || st.totalAbsen >= 5 ? 'bg-red-100 text-red-800' : 'bg-slate-800 text-white'}">${st.totalAbsen} hari</span>`
+            : `<span class="text-xs font-semibold text-emerald-600">Nihil</span>`
+          }
+        </td>
+        <td class="py-2.5 px-3.5 text-center no-print">
+          <button onclick="openModal(${st.idx})" class="px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 transition cursor-pointer">
+            Detail
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+  tbody.innerHTML = rowsHtml;
+}
+
+function renderMatrix() {
+  const thead = document.getElementById('matrixHead');
+  const tbody = document.getElementById('matrixBody');
+  document.getElementById('matrixInfo').textContent = `Menampilkan ${filteredStudents.length} santri × ${activeDateIndices.length} tanggal laporan`;
+
+  let headHtml = `<tr>
+    <th class="sticky-col-1 py-2.5 px-2.5 font-bold w-[72px] text-center border-r border-slate-700">Kode</th>
+    <th class="sticky-col-2 py-2.5 px-3 font-bold min-w-[210px] border-r border-slate-700">Nama Santri</th>
+    <th class="py-2.5 px-2 font-bold text-center border-r border-slate-700">Kls</th>`;
+  for (const dIdx of activeDateIndices) {
+    headHtml += `<th class="py-2 px-1.5 font-semibold text-center min-w-[44px] border-r border-slate-700" title="${formatDateID(ALL_DATES[dIdx])}">${formatShortDate(ALL_DATES[dIdx])}</th>`;
+  }
+  headHtml += `<th class="py-2 px-2 font-bold text-center bg-amber-900">S</th>
+    <th class="py-2 px-2 font-bold text-center bg-blue-900">I</th>
+    <th class="py-2 px-2 font-bold text-center bg-red-900">A</th>
+    <th class="py-2 px-2 font-bold text-center bg-purple-900">T</th>
+  </tr>`;
+  thead.innerHTML = headHtml;
+
+  const bodyHtml = filteredStudents.map(st => {
+    const rowBg = st.isKeluar ? 'bg-slate-100 text-slate-500' : 'bg-white hover:bg-slate-50';
+    const kodeShort = st.kode.includes('-K') ? 'KLR' : st.kode;
+    let cells = '';
+    for (const dIdx of activeDateIndices) {
+      const code = st.events[dIdx];
+      if (code) {
+        cells += `<td class="py-1.5 px-1 text-center border-r border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded font-extrabold text-[11px] badge-${code}" title="${formatDateID(ALL_DATES[dIdx])}: ${STATUS_LABELS[code]}">${code}</span></td>`;
+      } else {
+        cells += `<td class="py-1.5 px-1 text-center text-slate-200 border-r border-slate-100">·</td>`;
+      }
+    }
+    return `<tr class="${rowBg}">
+      <td class="sticky-col-1 py-1.5 px-2.5 text-center font-mono font-semibold border-r border-slate-200">${kodeShort}</td>
+      <td class="sticky-col-2 py-1.5 px-3 font-semibold truncate max-w-[230px] border-r border-slate-200" title="${st.nama}">${st.nama}</td>
+      <td class="py-1.5 px-2 text-center font-bold border-r border-slate-200">${st.kls}</td>
+      ${cells}
+      <td class="py-1.5 px-2 text-center font-bold text-amber-700 bg-amber-50/50">${st.s || ''}</td>
+      <td class="py-1.5 px-2 text-center font-bold text-blue-700 bg-blue-50/50">${st.i || ''}</td>
+      <td class="py-1.5 px-2 text-center font-bold text-red-700 bg-red-50/50">${st.a || ''}</td>
+      <td class="py-1.5 px-2 text-center font-bold text-purple-700 bg-purple-50/50">${st.t || ''}</td>
+    </tr>`;
+  }).join('');
+  tbody.innerHTML = bodyHtml;
+}
+
+function renderKelasSummary() {
+  const startDt = document.getElementById('filterStart').value || '2026-08-01';
+  const endDt = document.getElementById('filterEnd').value || '2026-11-28';
+  const activeSet = new Set();
+  ALL_DATES.forEach((d, i) => { if (d >= startDt && d <= endDt) activeSet.add(i); });
+
+  const classes = ['7A','7B','7C','7D','7E','8A','8B','8C','8D','8E','9A','9B','9C','9D'];
+  const map = {};
+  classes.forEach(c => map[c] = { aktif: 0, keluar: 0, s: 0, i: 0, a: 0, t: 0, l: 0 });
+
+  for (const st of STUDENTS) {
+    if (!map[st.kls]) continue;
+    if (st.isKeluar) map[st.kls].keluar++;
+    else map[st.kls].aktif++;
+
+    for (const [dIdxStr, code] of Object.entries(st.events)) {
+      if (!activeSet.has(Number(dIdxStr))) continue;
+      if (code === 'S') map[st.kls].s++;
+      else if (code === 'I') map[st.kls].i++;
+      else if (code === 'A') map[st.kls].a++;
+      else if (code === 'T') map[st.kls].t++;
+      else if (code === 'L') map[st.kls].l++;
+    }
+  }
+
+  let gAktif = 0, gKeluar = 0, gS = 0, gI = 0, gA = 0, gT = 0, gL = 0;
+  const rows = classes.map(c => {
+    const d = map[c];
+    gAktif += d.aktif; gKeluar += d.keluar; gS += d.s; gI += d.i; gA += d.a; gT += d.t; gL += d.l;
+    const tot = d.s + d.i + d.a + d.t + d.l;
+    return `<tr class="hover:bg-slate-50">
+      <td class="py-3 px-4 font-extrabold text-slate-900">Kelas ${c}</td>
+      <td class="py-3 px-4 text-center font-semibold text-slate-700">${d.aktif}</td>
+      <td class="py-3 px-4 text-center text-slate-400">${d.keluar}</td>
+      <td class="py-3 px-4 text-center font-bold text-amber-700 bg-amber-50/40">${d.s}</td>
+      <td class="py-3 px-4 text-center font-bold text-blue-700 bg-blue-50/40">${d.i}</td>
+      <td class="py-3 px-4 text-center font-bold text-red-700 bg-red-50/40">${d.a}</td>
+      <td class="py-3 px-4 text-center font-bold text-purple-700 bg-purple-50/40">${d.t}</td>
+      <td class="py-3 px-4 text-center font-bold text-slate-600">${d.l}</td>
+      <td class="py-3 px-4 text-center font-extrabold text-slate-900">${tot}</td>
+      <td class="py-3 px-4 text-center no-print">
+        <button onclick="jumpToClass('${c}')" class="px-3 py-1 rounded-md bg-slate-800 hover:bg-blue-600 text-white text-xs font-bold transition cursor-pointer">Buka Kelas</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  const grandTot = gS + gI + gA + gT + gL;
+  document.getElementById('kelasTableBody').innerHTML = rows + `
+    <tr class="bg-slate-900 text-white font-extrabold">
+      <td class="py-3 px-4">TOTAL KESELURUHAN</td>
+      <td class="py-3 px-4 text-center">${gAktif}</td>
+      <td class="py-3 px-4 text-center">${gKeluar}</td>
+      <td class="py-3 px-4 text-center text-amber-300">${gS}</td>
+      <td class="py-3 px-4 text-center text-blue-300">${gI}</td>
+      <td class="py-3 px-4 text-center text-red-300">${gA}</td>
+      <td class="py-3 px-4 text-center text-purple-300">${gT}</td>
+      <td class="py-3 px-4 text-center text-slate-300">${gL}</td>
+      <td class="py-3 px-4 text-center text-emerald-300">${grandTot}</td>
+      <td class="py-3 px-4 no-print"></td>
+    </tr>
+  `;
+}
+
+function jumpToClass(kls) {
+  document.getElementById('filterKelas').value = kls;
+  applyFilters();
+  switchTab('rekap');
+}
+
+function openModal(stIdx) {
+  const st = STUDENTS[stIdx];
+  const startDt = document.getElementById('filterStart').value || '2026-08-01';
+  const endDt = document.getElementById('filterEnd').value || '2026-11-28';
+
+  document.getElementById('modalMeta').textContent = `Kelas ${st.kls} • Kode: ${st.kode.includes('-K') ? 'Keluar/Pindah' : st.kode}`;
+  document.getElementById('modalTitle').textContent = st.nama;
+
+  let s = 0, i = 0, a = 0, t = 0, l = 0;
+  const items = [];
+  ALL_DATES.forEach((d, idx) => {
+    if (d < startDt || d > endDt) return;
+    const code = st.events[idx];
+    if (code) {
+      if (code === 'S') s++;
+      else if (code === 'I') i++;
+      else if (code === 'A') a++;
+      else if (code === 'T') t++;
+      else if (code === 'L') l++;
+      items.push({ date: d, code });
+    }
+  });
+
+  document.getElementById('modalStats').innerHTML = `
+    <div class="p-2 rounded-lg badge-S"><div class="text-lg font-extrabold">${s}</div><div class="text-[10px] font-bold uppercase">Sakit</div></div>
+    <div class="p-2 rounded-lg badge-I"><div class="text-lg font-extrabold">${i}</div><div class="text-[10px] font-bold uppercase">Izin</div></div>
+    <div class="p-2 rounded-lg badge-A"><div class="text-lg font-extrabold">${a}</div><div class="text-[10px] font-bold uppercase">Alpa</div></div>
+    <div class="p-2 rounded-lg badge-T"><div class="text-lg font-extrabold">${t}</div><div class="text-[10px] font-bold uppercase">Telat</div></div>
+    <div class="p-2 rounded-lg badge-L"><div class="text-lg font-extrabold">${l}</div><div class="text-[10px] font-bold uppercase">Lainnya</div></div>
+  `;
+
+  if (items.length === 0) {
+    document.getElementById('modalTimeline').innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold text-center">Alhamdulillah, santri ini hadir penuh (nihil absen/terlambat) pada periode yang dipilih.</div>`;
+  } else {
+    document.getElementById('modalTimeline').innerHTML = items.map(it => `
+      <div class="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-50">
+        <span class="text-xs font-bold text-slate-800">${formatDateID(it.date)}</span>
+        <span class="px-2.5 py-0.5 rounded text-xs font-extrabold badge-${it.code}">${it.code} — ${STATUS_LABELS[it.code]}</span>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('detailModal').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('detailModal').classList.add('hidden');
+}
+
+function exportExcel() {
+  const kls = document.getElementById('filterKelas').value;
+  const startDt = document.getElementById('filterStart').value || '2026-08-01';
+  const endDt = document.getElementById('filterEnd').value || '2026-11-28';
+
+  // Sheet 1: Rekapitulasi Per Santri (sesuai filter aktif)
+  const rekapRows = filteredStudents.map(st => ({
+    'No': st.no || '',
+    'Kode': st.kode.includes('-K') ? 'KELUAR' : st.kode,
+    'Kelas': st.kls,
+    'Nama Lengkap Santri': st.nama,
+    'Sakit (S)': st.s,
+    'Izin (I)': st.i,
+    'Alpa / TK (A)': st.a,
+    'Terlambat (T)': st.t,
+    'Pindah / Skorsing (L)': st.l,
+    'Total Tidak Hadir (S+I+A+L)': st.totalAbsen,
+    'Total Kejadian (+T)': st.totalAll
+  }));
+
+  // Sheet 2: Matriks Harian
+  const matrixRows = filteredStudents.map(st => {
+    const row = {
+      'No': st.no || '',
+      'Kode': st.kode.includes('-K') ? 'KELUAR' : st.kode,
+      'Kelas': st.kls,
+      'Nama Lengkap Santri': st.nama
+    };
+    for (const dIdx of activeDateIndices) {
+      row[ALL_DATES[dIdx]] = st.events[dIdx] || '';
+    }
+    row['S'] = st.s;
+    row['I'] = st.i;
+    row['A'] = st.a;
+    row['T'] = st.t;
+    row['L'] = st.l;
+    return row;
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws1 = XLSX.utils.json_to_sheet(rekapRows);
+  const ws2 = XLSX.utils.json_to_sheet(matrixRows);
+  XLSX.utils.book_append_sheet(wb, ws1, 'Rekap_Santri');
+  XLSX.utils.book_append_sheet(wb, ws2, 'Matriks_Harian');
+
+  const fname = `Rekap_Kehadiran_${kls}_${startDt}_sd_${endDt}.xlsx`;
+  XLSX.writeFile(wb, fname);
+}
+
+// Initial render
+applyFilters();
+</script>
+</body>
+</html>
